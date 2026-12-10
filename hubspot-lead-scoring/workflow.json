@@ -1,0 +1,892 @@
+{
+  "name": "Score HubSpot contacts daily with fit, engagement and A-D rating",
+  "nodes": [
+    {
+      "id": "fab2af8e-50df-4edd-adab-51d783208649",
+      "name": "Note: Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -780,
+        -320
+      ],
+      "parameters": {
+        "content": "## Daily HubSpot lead scoring with fit score, engagement score and A–D rating\n\n### How it works\nFor teams that want lead scoring in HubSpot without the score property of Marketing Hub Professional. Every morning the workflow loads all contacts, their companies and the deals of one \"meeting\" pipeline. A Code node adds up fit points (job level, company size, industry, region, email type) and engagement points (meeting deal, form submissions, webinar activity, email clicks, key page visits, inactivity). The result is a rating: A = high fit and high engagement, B = fit only, C = engagement only, D = neither. Points and keyword lists live in a Data Table, so you can tune the scoring without touching code. Scores and a readable breakdown go to the contacts, the best rating is rolled up to companies, and every run is logged.\n\n### Setup\n1. Create three Data Tables (columns are listed in the section notes) and select them in the four Data Table nodes.\n2. Create a HubSpot private app token with read and write access to contacts and companies and read access to deals. Select it in the five HTTP Request nodes.\n3. Create the custom properties listed in the note \"Write back to HubSpot\".\n4. Fill in the Settings node. Keep dry_run on true for the first runs: results only go to the Data Table.\n\n### Customization\nRename the webinar_* properties in \"Fetch contacts\" and \"Score contacts\" to the ones your webinar tool writes, or deactivate those rules. Thresholds for A–D are the rules fit_high and engagement_high.",
+        "height": 1020,
+        "width": 700
+      }
+    },
+    {
+      "id": "2b1bed01-d15f-4143-8a46-fe6f4d6a85ad",
+      "name": "Note: Triggers and settings",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -60
+      ],
+      "parameters": {
+        "content": "## 1. Triggers and settings\nRuns daily or by hand. Settings holds dry_run, the meeting pipeline ID and your home countries.\nConfig table columns: category, rule, points, value, active.",
+        "height": 520,
+        "width": 640,
+        "color": 7
+      }
+    },
+    {
+      "id": "bfb5f201-424f-478e-b37d-e6aefc28afcf",
+      "name": "Note: Load CRM data",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        620,
+        -60
+      ],
+      "parameters": {
+        "content": "## 2. Load CRM data\nPages through all contacts, then batch-reads their companies and the contacts linked to deals in the meeting pipeline.",
+        "height": 520,
+        "width": 1100,
+        "color": 7
+      }
+    },
+    {
+      "id": "a12bcf7d-ea6f-4c3a-89be-43f45ef348c0",
+      "name": "Note: Score",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1740,
+        -60
+      ],
+      "parameters": {
+        "content": "## 3. Score\nAdds fit and engagement points per contact, derives rating A–D and a text breakdown.",
+        "height": 520,
+        "width": 320,
+        "color": 7
+      }
+    },
+    {
+      "id": "22190eca-2f00-44da-894b-00beba8254b6",
+      "name": "Note: Store scores",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2080,
+        -320
+      ],
+      "parameters": {
+        "content": "## 4a. Store scores\nReplaces the score table with all A–C contacts.\nColumns: contact_id, email, fit_score, engagement_score, rating, breakdown, tracked_session, mode, run_at.",
+        "height": 340,
+        "width": 660,
+        "color": 7
+      }
+    },
+    {
+      "id": "7c8c62d6-08ee-4c3a-8c55-574d102b6be0",
+      "name": "Note: Write back to HubSpot",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2080,
+        40
+      ],
+      "parameters": {
+        "content": "## 4b. Write back to HubSpot\nSkipped while dry_run is true. Contact properties: lead_fit_score, lead_engagement_score, lead_rating, lead_score_breakdown, lead_score_updated_at.\nCompany properties: lead_best_rating, lead_max_fit_score, lead_max_engagement_score.",
+        "height": 320,
+        "width": 660,
+        "color": 7
+      }
+    },
+    {
+      "id": "712394f0-5c54-4ba2-9aba-c88c7ddc011a",
+      "name": "Note: Run log",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2080,
+        380
+      ],
+      "parameters": {
+        "content": "## 4c. Run log\nOne row per run.\nColumns: run_at, mode, contacts, a, b, c, d, tracked_a, tracked_b, tracked_c, tracked_d, avg_fit, avg_engagement, hubspot_updates.",
+        "height": 320,
+        "width": 660,
+        "color": 7
+      }
+    },
+    {
+      "id": "104ac277-4093-4c51-98ea-04e5f446b2e7",
+      "name": "Run manually",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        96
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "7ce96e32-2c93-47cc-8922-b77406673165",
+      "name": "Daily at 05:30",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        288
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "triggerAtHour": 5,
+              "triggerAtMinute": 30
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "2e77ed4e-0de1-4bf8-a3fa-2a96c921453a",
+      "name": "Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        224,
+        192
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "s1",
+              "name": "dry_run",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "s2",
+              "name": "meeting_pipeline_id",
+              "value": "YOUR_MEETING_PIPELINE_ID",
+              "type": "string"
+            },
+            {
+              "id": "s3",
+              "name": "home_countries",
+              "value": "germany,de,austria,at,switzerland,ch",
+              "type": "string"
+            },
+            {
+              "id": "s4",
+              "name": "tracked_session_id",
+              "value": "",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "notes": "dry_run: true = write to the Data Table only. meeting_pipeline_id: deals in this pipeline count as a booked meeting. home_countries: comma-separated, lower case, as they appear in the country property. tracked_session_id: optional webinar session to flag in the score table."
+    },
+    {
+      "id": "5ad3c36c-3d1a-49f9-aae2-d0fafaf2377c",
+      "name": "Load scoring config",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        448,
+        192
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "returnAll": true
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "bcb0559f-3f1b-461e-9a5d-f645323e0952",
+      "name": "Fetch contacts",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        672,
+        192
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "https://api.hubapi.com/crm/v3/objects/contacts",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "hubspotAppToken",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "limit",
+              "value": "100"
+            },
+            {
+              "name": "archived",
+              "value": "false"
+            },
+            {
+              "name": "properties",
+              "value": "email,jobtitle,country,ip_country,associatedcompanyid,hs_email_click,hs_calculated_form_submissions,hs_analytics_last_visit_timestamp,hs_analytics_last_url,recent_conversion_date,hs_email_last_click_date,createdate,webinar_registration_count,webinar_attendance_count,webinar_last_registration_session_id,webinar_last_attendance_session_id,webinar_last_replay_session_id,webinar_last_registration_date,webinar_last_attendance_date,webinar_attendance_pct,lead_fit_score,lead_engagement_score,lead_rating,lead_score_breakdown"
+            }
+          ]
+        },
+        "options": {
+          "pagination": {
+            "pagination": {
+              "parameters": {
+                "parameters": [
+                  {
+                    "type": "qs",
+                    "name": "after",
+                    "value": "={{ $response.body.paging?.next?.after }}"
+                  }
+                ]
+              },
+              "paginationCompleteWhen": "other",
+              "completeExpression": "={{ !$response.body.paging?.next?.after }}",
+              "requestInterval": 120
+            }
+          }
+        }
+      },
+      "executeOnce": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "id": "4958a675-6cd0-48cf-bc7c-e11a8e72dd49",
+      "name": "Build company batches",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        896,
+        192
+      ],
+      "parameters": {
+        "jsCode": "\n// Collect the company IDs of all contacts and build batch-read requests of 100 IDs each.\nconst ids = new Set();\nfor (const it of $('Fetch contacts').all()) for (const c of (it.json.results || [])) if (c.properties?.associatedcompanyid) ids.add(String(c.properties.associatedcompanyid));\nconst all = [...ids];\nconst props = ['numberofemployees', 'industry', 'country', 'lead_best_rating', 'lead_max_fit_score', 'lead_max_engagement_score'];\nconst out = [];\nfor (let i = 0; i < all.length; i += 100) out.push({ json: { body: { properties: props, inputs: all.slice(i, i + 100).map(id => ({ id })) } } });\nreturn out.length ? out : [{ json: { body: { properties: props, inputs: [] } } }];\n"
+      }
+    },
+    {
+      "id": "1433c39f-c1ba-45b9-b2ce-869259151bbc",
+      "name": "Fetch companies",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1120,
+        192
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.hubapi.com/crm/v3/objects/companies/batch/read",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "hubspotAppToken",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.body) }}",
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 120
+            }
+          }
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "id": "7c20aaa0-d21b-41b1-bfb9-5d8c87f8277c",
+      "name": "Search meeting deals",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1344,
+        192
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.hubapi.com/crm/v3/objects/deals/search",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "hubspotAppToken",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ filterGroups: [{ filters: [{ propertyName: \"pipeline\", operator: \"EQ\", value: $(\"Settings\").first().json.meeting_pipeline_id }] }], properties: [\"dealname\"], limit: 200 }) }}"
+      },
+      "executeOnce": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "id": "bcd1bed7-dfef-4c09-9d1c-8ac93b2fd175",
+      "name": "Read deal contacts",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1568,
+        192
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.hubapi.com/crm/v4/associations/deals/contacts/batch/read",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "hubspotAppToken",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ inputs: ($json.results || []).map(d => ({ id: String(d.id) })) }) }}",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          }
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "30287205-ea82-403d-bbb7-7f4e50402b3f",
+      "name": "Score contacts",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1850,
+        192
+      ],
+      "parameters": {
+        "jsCode": "\n// Lead scoring: fit + engagement -> rating A-D. Points and lists come from the Data Table read in \"Load scoring config\".\n//\n// Point rules (column \"rule\", points in column \"points\", any category that does not start with \"list_\"):\n//   Fit:        level_student, level_clevel, level_middle, size_250plus, size_50_250, size_lt50,\n//               industry_match, industry_mismatch, region_home, region_other, email_free, email_business\n//   Engagement: meeting_booked, form_sales, form_offer, webinar_registered, webinar_live, webinar_50pct,\n//               webinar_replay, email_click, email_click_cap, pages_key, inactive_60d\n//   Thresholds: fit_high (default 40), engagement_high (default 30)\n// Lists (column \"category\" = list name, one entry per row in column \"value\"):\n//   list_kw_student, list_kw_clevel, list_kw_middle (job title keywords, regex allowed), list_url_key (URL fragments),\n//   list_exclude_email (regex, e.g. your own domain), list_form_sales, list_form_offer (HubSpot form GUIDs),\n//   list_industry_match (HubSpot industry values)\n// A rule that is missing or has active = false is skipped.\nconst S = $('Settings').first().json;\nconst pts = {}, lists = {};\nfor (const r of $('Load scoring config').all().map(i => i.json)) {\n  const cat = String(r.category || '');\n  if (cat.startsWith('list_')) { if (r.active) (lists[cat] = lists[cat] || []).push(String(r.value || '').trim()); }\n  else pts[r.rule] = r.active ? (Number(r.points) || 0) : null;\n}\nconst on = k => pts[k] !== null && pts[k] !== undefined;\nconst rx = k => (lists[k] && lists[k].filter(Boolean).length ? new RegExp(lists[k].filter(Boolean).join('|'), 'i') : null);\nconst FIT_HIGH = on('fit_high') ? pts.fit_high : 40;\nconst ENG_HIGH = on('engagement_high') ? pts.engagement_high : 30;\nconst RX = { student: rx('list_kw_student'), clevel: rx('list_kw_clevel'), middle: rx('list_kw_middle'), url: rx('list_url_key'), exclude: rx('list_exclude_email') };\nconst formsSales = (lists.list_form_sales || []).filter(Boolean);\nconst formsOffer = (lists.list_form_offer || []).filter(Boolean);\nconst industryMatch = new Set((lists.list_industry_match || []).filter(Boolean).map(s => s.toUpperCase()));\nconst FREEMAIL = /^(gmail|googlemail|gmx|web|yahoo|ymail|hotmail|outlook|live|msn|icloud|me|mac|t-online|bluewin|aol|protonmail|proton|freenet|posteo|hispeed|sunrise|arcor|aon|a1|chello|bluemail|vtxmail|mail|email|online|1und1|kabelmail|vodafone|zoho|yandex|tutanota|tuta|ik)\\.[a-z.]{2,}$/i;\nconst HOME = new Set(String(S.home_countries || '').split(',').map(s => s.trim().toLowerCase()).filter(Boolean));\nconst toMs = v => { if (v === null || v === undefined || v === '') return 0; const n = Number(v); const t = isNaN(n) ? Date.parse(v) : n; return isNaN(t) ? 0 : t; };\n\nconst companies = new Map();\nfor (const it of $('Fetch companies').all()) for (const c of (it.json.results || [])) companies.set(String(c.id), c.properties || {});\nconst booked = new Set();\nfor (const it of $('Read deal contacts').all()) for (const r of (it.json.results || [])) for (const t of (r.to || [])) booked.add(String(t.toObjectId));\n\nconst now = Date.now(), DAY = 864e5, out = [];\nfor (const c of $('Fetch contacts').all().flatMap(i => i.json.results || [])) {\n  const p = c.properties || {};\n  const id = String(c.id);\n  const email = String(p.email || '').toLowerCase().trim();\n  if (RX.exclude && email && RX.exclude.test(email)) continue;\n  const co = p.associatedcompanyid ? companies.get(String(p.associatedcompanyid)) : null;\n  const fit = [], eng = [];\n  const add = (arr, key, label, value) => { if (!on(key)) return; const v = value !== undefined ? value : pts[key]; if (v) arr.push([label, v]); };\n\n  // ---- Fit ----\n  const title = String(p.jobtitle || '');\n  if (title) {\n    if (RX.student && RX.student.test(title)) add(fit, 'level_student', 'Student/intern');\n    else if (RX.clevel && RX.clevel.test(title)) add(fit, 'level_clevel', 'C-level/senior decision maker');\n    else if (RX.middle && RX.middle.test(title)) add(fit, 'level_middle', 'Middle management');\n  }\n  const emp = co ? Number(co.numberofemployees) : NaN;\n  if (!isNaN(emp) && emp > 0) {\n    if (emp >= 250) add(fit, 'size_250plus', '250+ employees');\n    else if (emp >= 50) add(fit, 'size_50_250', '50-249 employees');\n    else add(fit, 'size_lt50', 'under 50 employees');\n  }\n  if (industryMatch.size && co && co.industry) {\n    if (industryMatch.has(String(co.industry).toUpperCase())) add(fit, 'industry_match', 'Target industry');\n    else add(fit, 'industry_mismatch', 'Other industry');\n  }\n  const country = String((co && co.country) || p.country || p.ip_country || '').trim().toLowerCase();\n  if (country) { if (HOME.has(country)) add(fit, 'region_home', 'Home region'); else add(fit, 'region_other', 'Outside home region'); }\n  const domain = email.includes('@') ? email.split('@').pop() : '';\n  if (domain) { if (FREEMAIL.test(domain)) add(fit, 'email_free', 'Free email provider'); else add(fit, 'email_business', 'Business email'); }\n\n  // ---- Engagement ----\n  if (booked.has(id)) add(eng, 'meeting_booked', 'Meeting booked');\n  const subs = String(p.hs_calculated_form_submissions || '');\n  if (subs && formsSales.some(g => subs.includes(g))) add(eng, 'form_sales', 'Sales contact form');\n  if (subs && formsOffer.some(g => subs.includes(g))) add(eng, 'form_offer', 'Offer/pricing request');\n  if (Number(p.webinar_registration_count) > 0 || p.webinar_last_registration_session_id) add(eng, 'webinar_registered', 'Webinar registered');\n  if (Number(p.webinar_attendance_count) > 0 || p.webinar_last_attendance_session_id) add(eng, 'webinar_live', 'Webinar attended live');\n  if (Number(p.webinar_attendance_pct) >= 50) add(eng, 'webinar_50pct', 'Watched 50%+ of webinar');\n  if (p.webinar_last_replay_session_id) add(eng, 'webinar_replay', 'Watched replay');\n  const clicks = Number(p.hs_email_click) || 0;\n  if (clicks > 0 && on('email_click')) add(eng, 'email_click', clicks + ' email click(s)', Math.min(clicks * pts.email_click, on('email_click_cap') ? pts.email_click_cap : Infinity));\n  if (RX.url && p.hs_analytics_last_url && RX.url.test(p.hs_analytics_last_url)) add(eng, 'pages_key', 'Key page visited');\n  const last = Math.max(...['hs_analytics_last_visit_timestamp', 'recent_conversion_date', 'hs_email_last_click_date', 'webinar_last_attendance_date', 'webinar_last_registration_date', 'createdate'].map(k => toMs(p[k])));\n  if (last && now - last > 60 * DAY) add(eng, 'inactive_60d', 'Inactive for 60 days');\n\n  const sum = a => a.reduce((s, x) => s + x[1], 0);\n  const fitScore = sum(fit), engScore = sum(eng);\n  const rating = fitScore >= FIT_HIGH ? (engScore >= ENG_HIGH ? 'A' : 'B') : (engScore >= ENG_HIGH ? 'C' : 'D');\n  const fmt = a => (a.length ? a.map(x => x[0] + ' ' + (x[1] > 0 ? '+' : '') + x[1]).join(', ') : '-');\n  const breakdown = 'Fit ' + fitScore + ': ' + fmt(fit) + ' | Engagement ' + engScore + ': ' + fmt(eng);\n  const tracked = !!S.tracked_session_id && [p.webinar_last_registration_session_id, p.webinar_last_attendance_session_id, p.webinar_last_replay_session_id].includes(S.tracked_session_id);\n  const changed = String(p.lead_fit_score ?? '') !== String(fitScore) || String(p.lead_engagement_score ?? '') !== String(engScore)\n    || String(p.lead_rating ?? '') !== rating || String(p.lead_score_breakdown ?? '') !== breakdown;\n  out.push({ json: { contact_id: id, email, fit_score: fitScore, engagement_score: engScore, rating, breakdown, tracked_session: tracked, company_id: p.associatedcompanyid ? String(p.associatedcompanyid) : '', changed } });\n}\nif (!out.length) throw new Error('No contacts loaded - stopping so that nothing gets overwritten.');\nreturn out;\n"
+      }
+    },
+    {
+      "id": "98a9032c-28ac-4c73-8ad9-26863b90484a",
+      "name": "Clear score table",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2120,
+        -150
+      ],
+      "parameters": {
+        "resource": "table",
+        "operation": "clear",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "af225bea-b08e-4a82-b1eb-030b267e172b",
+      "name": "Select rows to store",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2344,
+        -150
+      ],
+      "parameters": {
+        "jsCode": "\n// Keep A-C contacts plus everyone in the tracked webinar session. D contacts are left out to keep the table small.\nconst S = $('Settings').first().json;\nconst runAt = new Date().toISOString();\nconst mode = S.dry_run ? 'dry_run' : 'live';\nreturn $('Score contacts').all().map(i => i.json).filter(x => x.rating !== 'D' || x.tracked_session).map(x => ({ json: {\n  contact_id: x.contact_id, email: x.email, fit_score: x.fit_score, engagement_score: x.engagement_score, rating: x.rating,\n  breakdown: x.breakdown.slice(0, 1000), tracked_session: x.tracked_session, mode, run_at: runAt } }));\n"
+      }
+    },
+    {
+      "id": "0326c4f5-36af-428d-9c67-39cabc57fb12",
+      "name": "Insert scores",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2568,
+        -150
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": null,
+          "schema": [
+            {
+              "id": "contact_id",
+              "displayName": "contact_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "email",
+              "displayName": "email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "fit_score",
+              "displayName": "fit_score",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "engagement_score",
+              "displayName": "engagement_score",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "rating",
+              "displayName": "rating",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "breakdown",
+              "displayName": "breakdown",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "tracked_session",
+              "displayName": "tracked_session",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "boolean",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "mode",
+              "displayName": "mode",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "run_at",
+              "displayName": "run_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "dateTime",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {
+          "optimizeBulk": true
+        }
+      }
+    },
+    {
+      "id": "e01a532a-8bbb-4960-a5f0-524e2213505d",
+      "name": "Build HubSpot batches",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2120,
+        192
+      ],
+      "parameters": {
+        "jsCode": "\n// Live mode only: changed contacts + company rollup (best rating, highest scores). Dry run returns nothing.\nconst S = $('Settings').first().json;\nif (S.dry_run) return [];\nconst items = $('Score contacts').all().map(i => i.json);\nconst nowIso = new Date().toISOString();\nconst out = [];\nconst changed = items.filter(x => x.changed);\nfor (let i = 0; i < changed.length; i += 100) out.push({ json: { object: 'contacts', body: { inputs: changed.slice(i, i + 100).map(x => ({ id: x.contact_id, properties: {\n  lead_fit_score: x.fit_score, lead_engagement_score: x.engagement_score, lead_rating: x.rating, lead_score_breakdown: x.breakdown, lead_score_updated_at: nowIso } })) } } });\nconst ORDER = { A: 0, B: 1, C: 2, D: 3 };\nconst current = new Map();\nfor (const it of $('Fetch companies').all()) for (const c of (it.json.results || [])) current.set(String(c.id), c.properties || {});\nconst byCo = new Map();\nfor (const x of items) {\n  if (!x.company_id) continue;\n  const c = byCo.get(x.company_id) || { rating: 'D', fit: x.fit_score, eng: x.engagement_score };\n  if (ORDER[x.rating] < ORDER[c.rating]) c.rating = x.rating;\n  c.fit = Math.max(c.fit, x.fit_score); c.eng = Math.max(c.eng, x.engagement_score);\n  byCo.set(x.company_id, c);\n}\nconst coChanged = [...byCo.entries()].filter(([id, c]) => { const p = current.get(id) || {};\n  return String(p.lead_best_rating ?? '') !== c.rating || String(p.lead_max_fit_score ?? '') !== String(c.fit) || String(p.lead_max_engagement_score ?? '') !== String(c.eng); });\nfor (let i = 0; i < coChanged.length; i += 100) out.push({ json: { object: 'companies', body: { inputs: coChanged.slice(i, i + 100).map(([id, c]) => ({ id, properties: {\n  lead_best_rating: c.rating, lead_max_fit_score: c.fit, lead_max_engagement_score: c.eng } })) } } });\nreturn out;\n"
+      }
+    },
+    {
+      "id": "e3352e4e-518c-41c8-8b22-a19878061455",
+      "name": "Update HubSpot records",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2344,
+        192
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.hubapi.com/crm/v3/objects/{{ $json.object }}/batch/update",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "hubspotAppToken",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.body) }}",
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 150
+            }
+          }
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
+    },
+    {
+      "id": "ccbfd0f2-376a-47fb-acac-92f447cd4103",
+      "name": "Summarize run",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2120,
+        530
+      ],
+      "parameters": {
+        "jsCode": "\n// One summary row per run: rating distribution, averages and number of HubSpot contact updates.\nconst S = $('Settings').first().json;\nconst xs = $('Score contacts').all().map(i => i.json);\nconst n = (arr, r) => arr.filter(x => x.rating === r).length;\nconst w = xs.filter(x => x.tracked_session);\nconst avg = k => Math.round(xs.reduce((s, x) => s + x[k], 0) / xs.length * 10) / 10;\nreturn [{ json: { run_at: new Date().toISOString(), mode: S.dry_run ? 'dry_run' : 'live', contacts: xs.length,\n  a: n(xs, 'A'), b: n(xs, 'B'), c: n(xs, 'C'), d: n(xs, 'D'),\n  tracked_a: n(w, 'A'), tracked_b: n(w, 'B'), tracked_c: n(w, 'C'), tracked_d: n(w, 'D'),\n  avg_fit: avg('fit_score'), avg_engagement: avg('engagement_score'), hubspot_updates: S.dry_run ? 0 : xs.filter(x => x.changed).length } }];\n"
+      }
+    },
+    {
+      "id": "ff92961e-762c-4270-8480-77ab513ec3d8",
+      "name": "Log run",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2344,
+        530
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": null,
+          "schema": [
+            {
+              "id": "run_at",
+              "displayName": "run_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "dateTime",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "mode",
+              "displayName": "mode",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "contacts",
+              "displayName": "contacts",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "a",
+              "displayName": "a",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "b",
+              "displayName": "b",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "c",
+              "displayName": "c",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "d",
+              "displayName": "d",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "tracked_a",
+              "displayName": "tracked_a",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "tracked_b",
+              "displayName": "tracked_b",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "tracked_c",
+              "displayName": "tracked_c",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "tracked_d",
+              "displayName": "tracked_d",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "avg_fit",
+              "displayName": "avg_fit",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "avg_engagement",
+              "displayName": "avg_engagement",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "hubspot_updates",
+              "displayName": "hubspot_updates",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Run manually": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Daily at 05:30": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "Load scoring config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load scoring config": {
+      "main": [
+        [
+          {
+            "node": "Fetch contacts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch contacts": {
+      "main": [
+        [
+          {
+            "node": "Build company batches",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build company batches": {
+      "main": [
+        [
+          {
+            "node": "Fetch companies",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch companies": {
+      "main": [
+        [
+          {
+            "node": "Search meeting deals",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search meeting deals": {
+      "main": [
+        [
+          {
+            "node": "Read deal contacts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read deal contacts": {
+      "main": [
+        [
+          {
+            "node": "Score contacts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Score contacts": {
+      "main": [
+        [
+          {
+            "node": "Clear score table",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Build HubSpot batches",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Summarize run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clear score table": {
+      "main": [
+        [
+          {
+            "node": "Select rows to store",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Select rows to store": {
+      "main": [
+        [
+          {
+            "node": "Insert scores",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build HubSpot batches": {
+      "main": [
+        [
+          {
+            "node": "Update HubSpot records",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Summarize run": {
+      "main": [
+        [
+          {
+            "node": "Log run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

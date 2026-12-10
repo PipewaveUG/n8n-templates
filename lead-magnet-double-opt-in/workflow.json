@@ -1,0 +1,870 @@
+{
+  "name": "Deliver a lead magnet with double opt-in via Outlook and HubSpot",
+  "nodes": [
+    {
+      "id": "0f3c3fa5-7708-4954-a669-f05d7addb48a",
+      "name": "Note: Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -780,
+        -360
+      ],
+      "parameters": {
+        "content": "## Deliver a lead magnet with double opt-in, Outlook and HubSpot\n\n### How it works\nFor consultants and B2B marketers who offer a PDF or template on their website and only want confirmed addresses in the CRM. The workflow has two webhooks. The first one receives the form data from your landing page, creates a random token, stores the lead as \"pending\" in a Data Table and sends a confirmation email through Outlook. The second one is the link in that email: it looks up the token, marks the lead as confirmed, sends the download link and creates or updates the HubSpot contact. If the form passed a traffic source (for example chatgpt, linkedin), it is written to the contact as well. Finally the visitor is redirected to your thank-you page. Unknown tokens get an error page. HubSpot only sees contacts that confirmed.\n\n### Setup\n1. Create a Data Table with the columns email, first_name, last_name, company, how_heard, role, team_size, use_case, source, referrer, token, status, created_at, confirmed_at. Select it in the three Data Table nodes.\n2. Connect a Microsoft Outlook account in both email nodes and a HubSpot private app token in the three HubSpot nodes.\n3. Create the HubSpot contact properties named in the note \"HubSpot contact\".\n4. Fill in both Configuration nodes and set your website as allowed origin in \"Form request\".\n5. Point your form to the POST webhook URL.\n\n### Customization\nRewrite the two emails, add form fields, or swap Outlook for Gmail or SMTP. A link keeps working after the first click; add an expiry check if you need one.",
+        "height": 940,
+        "width": 700
+      }
+    },
+    {
+      "id": "0697708c-c36a-456d-9d23-e85850825538",
+      "name": "Note: Request",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -360
+      ],
+      "parameters": {
+        "content": "## 1. Request and confirmation email\nTakes the form POST, creates a token, stores the lead as pending and emails the confirmation link. The form gets a JSON reply.",
+        "height": 340,
+        "width": 1300,
+        "color": 7
+      }
+    },
+    {
+      "id": "3e8ace8c-833a-403b-810c-3daba636fc28",
+      "name": "Note: Validate",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        80
+      ],
+      "parameters": {
+        "content": "## 2. Validate the link\nLooks up the token from the confirmation link. Unknown tokens get an HTML error page with status 400.",
+        "height": 720,
+        "width": 860,
+        "color": 7
+      }
+    },
+    {
+      "id": "4d030168-7836-4187-858a-f56f6c110fcf",
+      "name": "Note: Deliver",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        840,
+        80
+      ],
+      "parameters": {
+        "content": "## 3. Confirm and deliver\nSets the lead to confirmed and emails the download link.",
+        "height": 720,
+        "width": 440,
+        "color": 7
+      }
+    },
+    {
+      "id": "6b2d303a-5fc3-460f-9c4f-beebb78cd6ec",
+      "name": "Note: HubSpot contact",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1300,
+        80
+      ],
+      "parameters": {
+        "content": "## 4. HubSpot contact\nUpserts the contact, with source fields if the form sent one, then redirects.\nCustom properties: leadmagnet_role, leadmagnet_team_size, leadmagnet_use_case, lead_source_detected, lead_source_category (options ai_search, search_engine, linkedin), lead_source_details.",
+        "height": 720,
+        "width": 880,
+        "color": 7
+      }
+    },
+    {
+      "id": "43547226-74c0-4ef2-a325-c1dddef0b13e",
+      "name": "Form request",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        -200
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "lead-magnet-request",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "https://example.com"
+        }
+      }
+    },
+    {
+      "id": "0de617ea-035a-4cf9-8bf2-8291ff53b9a3",
+      "name": "Configuration: request",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        224,
+        -200
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": true,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "f1",
+              "name": "leadMagnetName",
+              "value": "Your Lead Magnet",
+              "type": "string"
+            },
+            {
+              "id": "f2",
+              "name": "senderName",
+              "value": "Your Name",
+              "type": "string"
+            },
+            {
+              "id": "f3",
+              "name": "confirmWebhookUrl",
+              "value": "https://YOUR-N8N-HOST/webhook/lead-magnet-confirm",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "notes": "confirmWebhookUrl is the production URL of the 'Confirmation link' webhook in this workflow."
+    },
+    {
+      "id": "e1fa0a97-88ad-4304-962a-6347a4da9b67",
+      "name": "Create token",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        -200
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "// Normalize the form fields and create a random confirmation token.\nconst src = $input.first().json;\nconst b = src.body || src;\nconst clean = (v, max) => { const s = String(v || '').trim(); return max ? s.slice(0, max) : s; };\nconst email = clean(b.email).toLowerCase();\nlet token;\ntry {\n  token = require('crypto').randomBytes(24).toString('hex');\n} catch (e) {\n  token = Array.from({ length: 48 }, () => Math.floor(Math.random() * 16).toString(16)).join('');\n}\nreturn [{ json: {\n  email,\n  first_name: clean(b.first_name),\n  last_name: clean(b.last_name),\n  company: clean(b.company),\n  how_heard: clean(b.how_heard),\n  role: clean(b.role),\n  team_size: clean(b.team_size),\n  use_case: clean(b.use_case),\n  source: clean(b.source, 100),\n  referrer: clean(b.referrer, 300),\n  token,\n  status: 'pending',\n  created_at: new Date().toISOString()\n} }];"
+      }
+    },
+    {
+      "id": "88a32b92-52bf-4edc-8c33-0355cdd956b1",
+      "name": "Store lead",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        672,
+        -200
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "upsert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "email",
+              "condition": "eq",
+              "keyValue": "={{ $json.email }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "matchingColumns": [],
+          "value": {
+            "email": "={{ $json.email }}",
+            "first_name": "={{ $json.first_name }}",
+            "last_name": "={{ $json.last_name }}",
+            "company": "={{ $json.company }}",
+            "how_heard": "={{ $json.how_heard }}",
+            "role": "={{ $json.role }}",
+            "team_size": "={{ $json.team_size }}",
+            "use_case": "={{ $json.use_case }}",
+            "source": "={{ $json.source }}",
+            "referrer": "={{ $json.referrer }}",
+            "token": "={{ $json.token }}",
+            "status": "pending",
+            "created_at": "={{ $json.created_at }}",
+            "confirmed_at": ""
+          },
+          "schema": []
+        }
+      }
+    },
+    {
+      "id": "e9de6a99-7b49-486f-b94c-791bfb7c875e",
+      "name": "Send confirmation email",
+      "type": "n8n-nodes-base.microsoftOutlook",
+      "typeVersion": 2,
+      "position": [
+        896,
+        -200
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "send",
+        "toRecipients": "={{ $(\"Create token\").item.json.email }}",
+        "subject": "=Please confirm your email to get {{ $('Configuration: request').first().json.leadMagnetName }}",
+        "bodyContent": "=Hi {{ $(\"Create token\").item.json.first_name }},\n\nthanks for your interest in {{ $('Configuration: request').first().json.leadMagnetName }}. One click is left so I know this address really belongs to you:\n\n{{ $('Configuration: request').first().json.confirmWebhookUrl }}?token={{ $(\"Create token\").item.json.token }}\n\nRight after that you get the download by email.\n\nIf you did not request this, just ignore this email.\n\nBest regards\n{{ $('Configuration: request').first().json.senderName }}",
+        "additionalFields": {
+          "bodyContentType": "Text"
+        }
+      }
+    },
+    {
+      "id": "ee9b526c-3a30-448d-80d7-6545c24f077a",
+      "name": "Respond to form",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1120,
+        -200
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{ \"ok\": true }",
+        "options": {
+          "responseCode": 200
+        }
+      }
+    },
+    {
+      "id": "f0322b06-e747-44b0-bd0c-d30005353332",
+      "name": "Confirmation link",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        400
+      ],
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "lead-magnet-confirm",
+        "responseMode": "responseNode"
+      }
+    },
+    {
+      "id": "d8f9d07b-8075-4438-aa47-98cb09bd94c8",
+      "name": "Configuration: delivery",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        224,
+        400
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": true,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "f1",
+              "name": "leadMagnetName",
+              "value": "Your Lead Magnet",
+              "type": "string"
+            },
+            {
+              "id": "f2",
+              "name": "senderName",
+              "value": "Your Name",
+              "type": "string"
+            },
+            {
+              "id": "f3",
+              "name": "downloadUrl",
+              "value": "https://example.com/downloads/your-lead-magnet.pdf",
+              "type": "string"
+            },
+            {
+              "id": "f4",
+              "name": "thankYouUrl",
+              "value": "https://example.com/thank-you",
+              "type": "string"
+            },
+            {
+              "id": "f5",
+              "name": "landingPageUrl",
+              "value": "https://example.com/lead-magnet",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "notes": "downloadUrl goes into the delivery email. thankYouUrl is where the visitor lands after confirming. landingPageUrl is linked on the error page."
+    },
+    {
+      "id": "da8d14c9-d768-48f0-8072-2405c4ccd88b",
+      "name": "Find token",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        448,
+        400
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "token",
+              "condition": "eq",
+              "keyValue": "={{ $json.query.token }}"
+            }
+          ]
+        },
+        "returnAll": false,
+        "limit": 1
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "62e57162-001c-47a6-b7f3-1f8b3b4e3058",
+      "name": "Token valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        672,
+        400
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.email }}",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty"
+              },
+              "rightValue": ""
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true
+      }
+    },
+    {
+      "id": "bf3b2051-1ef2-4967-b90a-a531cb75970f",
+      "name": "Mark as confirmed",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        896,
+        300
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "token",
+              "condition": "eq",
+              "keyValue": "={{ $('Find token').item.json.token }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "matchingColumns": [],
+          "value": {
+            "status": "confirmed",
+            "confirmed_at": "={{ $now.toISO() }}"
+          },
+          "schema": []
+        }
+      }
+    },
+    {
+      "id": "ab3da80d-dda6-40f1-8534-885345c36ad9",
+      "name": "Show invalid link page",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        896,
+        620
+      ],
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "=<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>Invalid link</title></head><body style=\"background:#0b0e1a;color:#ffffff;font-family:system-ui,sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0\"><div style=\"text-align:center;padding:32px;max-width:440px\"><h1 style=\"font-size:1.6rem;margin-bottom:12px\">This link is invalid or has expired.</h1><p style=\"color:#9ca3af;font-size:1rem\">Please request the download again: <a href=\"{{ $('Configuration: delivery').first().json.landingPageUrl }}\" style=\"color:#3b82f6\">back to the form</a></p></div></body></html>",
+        "options": {
+          "responseCode": 400,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "text/html; charset=utf-8"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "445548ce-c69c-46e0-9eef-62bfa1e3b531",
+      "name": "Send lead magnet",
+      "type": "n8n-nodes-base.microsoftOutlook",
+      "typeVersion": 2,
+      "position": [
+        1120,
+        300
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "send",
+        "toRecipients": "={{ $('Find token').item.json.email }}",
+        "subject": "=Your download: {{ $('Configuration: delivery').first().json.leadMagnetName }}",
+        "bodyContent": "=Hi {{ $('Find token').item.json.first_name }},\n\nhere is your download:\n\n{{ $('Configuration: delivery').first().json.downloadUrl }}\n\nIf you have questions while reading, just reply to this email.\n\nBest regards\n{{ $('Configuration: delivery').first().json.senderName }}",
+        "additionalFields": {
+          "bodyContentType": "Text"
+        }
+      }
+    },
+    {
+      "id": "efc6d758-183a-4c36-abdf-8962d5921ebd",
+      "name": "Source present?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1344,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $('Find token').item.json.source }}",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty"
+              },
+              "rightValue": ""
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true
+      }
+    },
+    {
+      "id": "8f8c393a-5fb8-4752-9441-5161b450d6f8",
+      "name": "Source category known?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1568,
+        220
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ ({'chatgpt':'ai_search','chatgpt.com':'ai_search','perplexity':'ai_search','claude':'ai_search','gemini':'ai_search','copilot':'ai_search','google-organic':'search_engine','bing':'search_engine','linkedin':'linkedin'})[$('Find token').item.json.source] ?? '' }}",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty"
+              },
+              "rightValue": ""
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true
+      }
+    },
+    {
+      "id": "911976d1-9179-4168-aebf-54a3ed0c85ae",
+      "name": "Upsert contact with source category",
+      "type": "n8n-nodes-base.hubspot",
+      "typeVersion": 2.2,
+      "position": [
+        1792,
+        180
+      ],
+      "parameters": {
+        "resource": "contact",
+        "operation": "upsert",
+        "authentication": "appToken",
+        "email": "={{ $('Find token').item.json.email }}",
+        "additionalFields": {
+          "firstName": "={{ $('Find token').item.json.first_name }}",
+          "lastName": "={{ $('Find token').item.json.last_name ?? '' }}",
+          "companyName": "={{ $('Find token').item.json.company }}",
+          "message": "={{ $('Configuration: delivery').first().json.leadMagnetName }}",
+          "customPropertiesUi": {
+            "customPropertiesValues": [
+              {
+                "property": "leadmagnet_role",
+                "value": "={{ $('Find token').item.json.role ?? '' }}"
+              },
+              {
+                "property": "leadmagnet_team_size",
+                "value": "={{ $('Find token').item.json.team_size ?? '' }}"
+              },
+              {
+                "property": "leadmagnet_use_case",
+                "value": "={{ $('Find token').item.json.use_case ?? '' }}"
+              },
+              {
+                "property": "lead_source_detected",
+                "value": "={{ $('Find token').item.json.source }}"
+              },
+              {
+                "property": "lead_source_category",
+                "value": "={{ ({'chatgpt':'ai_search','chatgpt.com':'ai_search','perplexity':'ai_search','claude':'ai_search','gemini':'ai_search','copilot':'ai_search','google-organic':'search_engine','bing':'search_engine','linkedin':'linkedin'})[$('Find token').item.json.source] }}"
+              },
+              {
+                "property": "lead_source_details",
+                "value": "=Detected automatically: {{ $('Find token').item.json.source }}{{ $('Find token').item.json.referrer ? ' | Referrer: ' + $('Find token').item.json.referrer : '' }} | Form: {{ $('Configuration: delivery').first().json.leadMagnetName }}"
+              }
+            ]
+          }
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "d4bb8e18-35a8-44fc-9fd0-aa11904dc271",
+      "name": "Upsert contact with source",
+      "type": "n8n-nodes-base.hubspot",
+      "typeVersion": 2.2,
+      "position": [
+        1792,
+        380
+      ],
+      "parameters": {
+        "resource": "contact",
+        "operation": "upsert",
+        "authentication": "appToken",
+        "email": "={{ $('Find token').item.json.email }}",
+        "additionalFields": {
+          "firstName": "={{ $('Find token').item.json.first_name }}",
+          "lastName": "={{ $('Find token').item.json.last_name ?? '' }}",
+          "companyName": "={{ $('Find token').item.json.company }}",
+          "message": "={{ $('Configuration: delivery').first().json.leadMagnetName }}",
+          "customPropertiesUi": {
+            "customPropertiesValues": [
+              {
+                "property": "leadmagnet_role",
+                "value": "={{ $('Find token').item.json.role ?? '' }}"
+              },
+              {
+                "property": "leadmagnet_team_size",
+                "value": "={{ $('Find token').item.json.team_size ?? '' }}"
+              },
+              {
+                "property": "leadmagnet_use_case",
+                "value": "={{ $('Find token').item.json.use_case ?? '' }}"
+              },
+              {
+                "property": "lead_source_detected",
+                "value": "={{ $('Find token').item.json.source }}"
+              },
+              {
+                "property": "lead_source_details",
+                "value": "=Detected automatically: {{ $('Find token').item.json.source }}{{ $('Find token').item.json.referrer ? ' | Referrer: ' + $('Find token').item.json.referrer : '' }} | Form: {{ $('Configuration: delivery').first().json.leadMagnetName }}"
+              }
+            ]
+          }
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "a1a7d03b-8d79-45dd-a080-ae943b7c179d",
+      "name": "Upsert contact",
+      "type": "n8n-nodes-base.hubspot",
+      "typeVersion": 2.2,
+      "position": [
+        1792,
+        600
+      ],
+      "parameters": {
+        "resource": "contact",
+        "operation": "upsert",
+        "authentication": "appToken",
+        "email": "={{ $('Find token').item.json.email }}",
+        "additionalFields": {
+          "firstName": "={{ $('Find token').item.json.first_name }}",
+          "lastName": "={{ $('Find token').item.json.last_name ?? '' }}",
+          "companyName": "={{ $('Find token').item.json.company }}",
+          "message": "={{ $('Configuration: delivery').first().json.leadMagnetName }}",
+          "customPropertiesUi": {
+            "customPropertiesValues": [
+              {
+                "property": "leadmagnet_role",
+                "value": "={{ $('Find token').item.json.role ?? '' }}"
+              },
+              {
+                "property": "leadmagnet_team_size",
+                "value": "={{ $('Find token').item.json.team_size ?? '' }}"
+              },
+              {
+                "property": "leadmagnet_use_case",
+                "value": "={{ $('Find token').item.json.use_case ?? '' }}"
+              }
+            ]
+          }
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "b07bc5ad-ce1a-4c0c-9cda-e3126a0319cc",
+      "name": "Redirect to thank-you page",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        2016,
+        380
+      ],
+      "parameters": {
+        "respondWith": "redirect",
+        "redirectURL": "={{ $('Configuration: delivery').first().json.thankYouUrl }}",
+        "options": {
+          "responseCode": 302
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Form request": {
+      "main": [
+        [
+          {
+            "node": "Configuration: request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Configuration: request": {
+      "main": [
+        [
+          {
+            "node": "Create token",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create token": {
+      "main": [
+        [
+          {
+            "node": "Store lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Store lead": {
+      "main": [
+        [
+          {
+            "node": "Send confirmation email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send confirmation email": {
+      "main": [
+        [
+          {
+            "node": "Respond to form",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Confirmation link": {
+      "main": [
+        [
+          {
+            "node": "Configuration: delivery",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Configuration: delivery": {
+      "main": [
+        [
+          {
+            "node": "Find token",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find token": {
+      "main": [
+        [
+          {
+            "node": "Token valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Token valid?": {
+      "main": [
+        [
+          {
+            "node": "Mark as confirmed",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Show invalid link page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark as confirmed": {
+      "main": [
+        [
+          {
+            "node": "Send lead magnet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send lead magnet": {
+      "main": [
+        [
+          {
+            "node": "Source present?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Source present?": {
+      "main": [
+        [
+          {
+            "node": "Source category known?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Upsert contact",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Source category known?": {
+      "main": [
+        [
+          {
+            "node": "Upsert contact with source category",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Upsert contact with source",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upsert contact with source category": {
+      "main": [
+        [
+          {
+            "node": "Redirect to thank-you page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upsert contact with source": {
+      "main": [
+        [
+          {
+            "node": "Redirect to thank-you page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upsert contact": {
+      "main": [
+        [
+          {
+            "node": "Redirect to thank-you page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

@@ -1,0 +1,36 @@
+category,rule,points,value,active
+fit,level_clevel,20,,true
+fit,level_middle,10,,true
+fit,level_student,-20,,true
+fit,size_250plus,15,,true
+fit,size_50_250,10,,true
+fit,size_lt50,0,,true
+fit,industry_match,10,,true
+fit,industry_mismatch,-5,,true
+fit,region_home,10,,true
+fit,region_other,-10,,true
+fit,email_business,10,,true
+fit,email_free,-5,,true
+engagement,meeting_booked,30,,true
+engagement,form_sales,25,,true
+engagement,form_offer,20,,true
+engagement,webinar_registered,5,,true
+engagement,webinar_live,10,,true
+engagement,webinar_50pct,10,,true
+engagement,webinar_replay,5,,true
+engagement,email_click,3,,true
+engagement,email_click_cap,12,,true
+engagement,pages_key,10,,true
+engagement,inactive_60d,-15,,true
+threshold,fit_high,40,,true
+threshold,engagement_high,30,,true
+list_kw_clevel,,,ceo|cfo|coo|cto|chief|founder|owner|managing director|vp |vice president|head of,true
+list_kw_middle,,,manager|team lead|director,true
+list_kw_student,,,student|intern|trainee,true
+list_url_key,,,/pricing,true
+list_url_key,,,/contact,true
+list_exclude_email,,,@your-company\.com$,true
+list_form_sales,,,YOUR_SALES_FORM_GUID,true
+list_form_offer,,,YOUR_OFFER_FORM_GUID,true
+list_industry_match,,,COMPUTER_SOFTWARE,true
+list_industry_match,,,INFORMATION_TECHNOLOGY_AND_SERVICES,true

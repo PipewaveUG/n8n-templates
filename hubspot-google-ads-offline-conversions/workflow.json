@@ -1,0 +1,611 @@
+{
+  "name": "Send HubSpot deal stages to Google Ads as offline conversions",
+  "nodes": [
+    {
+      "id": "9f158961-1a4e-48b0-a818-968a2d31c0b3",
+      "name": "Note: Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -780,
+        -200
+      ],
+      "parameters": {
+        "content": "## Send HubSpot deal stages to Google Ads as offline conversions\n\n### How it works\nFor advertisers who qualify leads in HubSpot and want Google Ads to optimize for booked meetings and won deals instead of form fills. Every 15 minutes the workflow searches HubSpot for deals that recently entered one of two stages (qualified, won). For each deal it reads the first associated contact and its Google click ID (hs_google_click_id). Deals without a contact or click ID are dropped. A Data Table remembers every deal and stage that was already sent, so each conversion is uploaded once. New ones go to Google Ads through the Data Manager API (events:ingest) with a value: a fixed amount for qualified deals, the deal amount for won deals.\n\n### Setup\n1. In Google Ads, create two conversion actions of type \"import\" and note their IDs.\n2. Create a Google OAuth client and a refresh token with the scope https://www.googleapis.com/auth/datamanager. Store client_id, client_secret and refresh_token as body fields in a Custom Auth credential and select it in \"Get Google access token\".\n3. Create a HubSpot private app token (read deals and contacts) and select it in the three HubSpot nodes.\n4. Create a Data Table with the columns syncKey, dealId, stage, conversionAction, gclid, syncedAt and select it in both Data Table nodes.\n5. Fill in the Configuration node.\n\n### Customization\nAdd stages by extending the search filter and the mapping. Change values, currency or the polling interval as needed.",
+        "height": 860,
+        "width": 700
+      }
+    },
+    {
+      "id": "997bf782-8cf5-4b37-893b-b53c1e79a125",
+      "name": "Note: Trigger and token",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -200
+      ],
+      "parameters": {
+        "content": "## 1. Trigger, configuration, token\nAll IDs and values sit in Configuration. The token request trades the refresh token for a short-lived Google access token.",
+        "height": 380,
+        "width": 640,
+        "color": 7
+      }
+    },
+    {
+      "id": "2b3d9955-a581-4d2d-ad1c-4c21481742a5",
+      "name": "Note: Find deals",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        620,
+        -200
+      ],
+      "parameters": {
+        "content": "## 2. Find deals and map conversions\nSearches deals in the two stages changed within the lookback window, then picks conversion action and value per deal.",
+        "height": 380,
+        "width": 660,
+        "color": 7
+      }
+    },
+    {
+      "id": "aead1ba9-dd09-4fed-9af2-57549a03d70c",
+      "name": "Note: Click ID",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1300,
+        -200
+      ],
+      "parameters": {
+        "content": "## 3. Resolve the click ID\nReads the deal's first contact and its hs_google_click_id. Deals without contact or click ID stop here.",
+        "height": 380,
+        "width": 880,
+        "color": 7
+      }
+    },
+    {
+      "id": "bcc52b90-14ae-4c1d-8bff-1b4d60be4f5f",
+      "name": "Note: Upload",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2200,
+        -200
+      ],
+      "parameters": {
+        "content": "## 4. Dedupe, upload, log\nSkips deal and stage pairs already in the Data Table, sends the rest to Google Ads and records them.",
+        "height": 380,
+        "width": 660,
+        "color": 7
+      }
+    },
+    {
+      "id": "a7243cf5-4eb0-4162-9b05-f6e70f62735f",
+      "name": "Every 15 minutes",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 15
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "8c090eb9-f570-4195-a7a0-fad205aa3d7a",
+      "name": "Configuration",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c1",
+              "name": "googleAdsCustomerId",
+              "value": "YOUR_GOOGLE_ADS_CUSTOMER_ID",
+              "type": "string"
+            },
+            {
+              "id": "c2",
+              "name": "loginCustomerId",
+              "value": "YOUR_LOGIN_CUSTOMER_ID",
+              "type": "string"
+            },
+            {
+              "id": "c3",
+              "name": "stageQualifiedId",
+              "value": "YOUR_QUALIFIED_STAGE_ID",
+              "type": "string"
+            },
+            {
+              "id": "c4",
+              "name": "stageWonId",
+              "value": "YOUR_WON_STAGE_ID",
+              "type": "string"
+            },
+            {
+              "id": "c5",
+              "name": "conversionActionQualified",
+              "value": "YOUR_QUALIFIED_CONVERSION_ACTION_ID",
+              "type": "string"
+            },
+            {
+              "id": "c6",
+              "name": "conversionActionWon",
+              "value": "YOUR_WON_CONVERSION_ACTION_ID",
+              "type": "string"
+            },
+            {
+              "id": "c7",
+              "name": "qualifiedValue",
+              "value": 300,
+              "type": "number"
+            },
+            {
+              "id": "c8",
+              "name": "wonFallbackValue",
+              "value": 2500,
+              "type": "number"
+            },
+            {
+              "id": "c9",
+              "name": "currency",
+              "value": "EUR",
+              "type": "string"
+            },
+            {
+              "id": "c10",
+              "name": "lookbackMinutes",
+              "value": 30,
+              "type": "number"
+            }
+          ]
+        }
+      },
+      "notes": "Customer IDs: digits only, no dashes. loginCustomerId is the manager account if you use one, otherwise the same as googleAdsCustomerId. Stage IDs are the internal HubSpot deal stage IDs. wonFallbackValue is used when a won deal has no amount. lookbackMinutes should be about twice the polling interval."
+    },
+    {
+      "id": "0abf5d36-fbf9-473e-a71f-5dd6e62cdf1c",
+      "name": "Get Google access token",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        448,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://oauth2.googleapis.com/token",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpCustomAuth",
+        "sendBody": true,
+        "contentType": "form-urlencoded",
+        "specifyBody": "keypair",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "grant_type",
+              "value": "refresh_token"
+            }
+          ]
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "7753729b-d231-4799-9386-40c562ba1833",
+      "name": "Search qualified and won deals",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        672,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.hubapi.com/crm/v3/objects/deals/search",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "hubspotAppToken",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ { \"filterGroups\": [ { \"filters\": [ { \"propertyName\": \"dealstage\", \"operator\": \"IN\", \"values\": [$('Configuration').first().json.stageQualifiedId, $('Configuration').first().json.stageWonId] }, { \"propertyName\": \"hs_lastmodifieddate\", \"operator\": \"GTE\", \"value\": ($now.minus({ minutes: $('Configuration').first().json.lookbackMinutes }).toMillis()).toString() } ] } ], \"properties\": [\"dealstage\", \"amount\"], \"limit\": 100 } }}"
+      }
+    },
+    {
+      "id": "4851f9ec-3697-4da5-931f-369fbdcade1b",
+      "name": "Split deals",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        896,
+        0
+      ],
+      "parameters": {
+        "fieldToSplitOut": "results",
+        "include": "noOtherFields"
+      }
+    },
+    {
+      "id": "fa6881c6-5998-41e9-ae91-b8ec8cc631e9",
+      "name": "Map deal to conversion",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1120,
+        0
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a1",
+              "name": "dealId",
+              "value": "={{ $json.id }}",
+              "type": "string"
+            },
+            {
+              "id": "a2",
+              "name": "stage",
+              "value": "={{ $json.properties.dealstage }}",
+              "type": "string"
+            },
+            {
+              "id": "a3",
+              "name": "syncKey",
+              "value": "={{ $json.id }}-{{ $json.properties.dealstage }}",
+              "type": "string"
+            },
+            {
+              "id": "a4",
+              "name": "conversionActionId",
+              "value": "={{ $json.properties.dealstage === $('Configuration').first().json.stageWonId ? $('Configuration').first().json.conversionActionWon : $('Configuration').first().json.conversionActionQualified }}",
+              "type": "string"
+            },
+            {
+              "id": "a5",
+              "name": "conversionValue",
+              "value": "={{ $json.properties.dealstage === $('Configuration').first().json.stageWonId ? ($json.properties.amount ? Number($json.properties.amount) : $('Configuration').first().json.wonFallbackValue) : $('Configuration').first().json.qualifiedValue }}",
+              "type": "number"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "ba89eb3e-f145-4dbd-b6cb-6cc0b7c08daa",
+      "name": "Get deal contacts",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1344,
+        0
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "=https://api.hubapi.com/crm/v3/objects/deals/{{ $json.dealId }}?associations=contacts",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "hubspotAppToken"
+      }
+    },
+    {
+      "id": "7b767123-a777-4143-80b8-a2bb6c7e6175",
+      "name": "Has contact",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.3,
+      "position": [
+        1568,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.associations?.contacts?.results }}",
+              "operator": {
+                "type": "array",
+                "operation": "notEmpty"
+              },
+              "rightValue": ""
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "8f7c7d4f-1f27-488e-995d-2e5c31b9a8a4",
+      "name": "Get contact click ID",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1792,
+        0
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "=https://api.hubapi.com/crm/v3/objects/contacts/{{ $json.associations.contacts.results[0].id }}?properties=hs_google_click_id,email",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "hubspotAppToken"
+      }
+    },
+    {
+      "id": "b0eec551-ca49-4847-92fd-8b018f719c39",
+      "name": "Has click ID",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.3,
+      "position": [
+        2016,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.properties.hs_google_click_id }}",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty"
+              },
+              "rightValue": ""
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "75a8b3d6-fc6c-4dbe-8145-aa7c7ab84bd1",
+      "name": "Only new conversions",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2240,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "rowNotExists",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "syncKey",
+              "condition": "eq",
+              "keyValue": "={{ $(\"Map deal to conversion\").item.json.syncKey }}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "36c99da0-96bd-4934-9318-08d86c526b9a",
+      "name": "Upload to Google Ads",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        2464,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://datamanager.googleapis.com/v1/events:ingest",
+        "authentication": "none",
+        "sendHeaders": true,
+        "specifyHeaders": "keypair",
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $(\"Get Google access token\").first().json.access_token }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ { \"destinations\": [ { \"operatingAccount\": { \"accountId\": $('Configuration').first().json.googleAdsCustomerId, \"accountType\": \"GOOGLE_ADS\" }, \"loginAccount\": { \"accountId\": $('Configuration').first().json.loginCustomerId, \"accountType\": \"GOOGLE_ADS\" }, \"productDestinationId\": $(\"Map deal to conversion\").item.json.conversionActionId } ], \"events\": [ { \"eventTimestamp\": $now.toUTC().toISO().replace(\"+00:00\", \"Z\"), \"eventSource\": \"WEB\", \"adIdentifiers\": { \"gclid\": $(\"Get contact click ID\").item.json.properties.hs_google_click_id }, \"conversionValue\": $(\"Map deal to conversion\").item.json.conversionValue, \"currency\": $('Configuration').first().json.currency } ] } }}"
+      }
+    },
+    {
+      "id": "88db8f4a-b3e3-4398-857b-30dc3367fbef",
+      "name": "Mark as synced",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2688,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "syncKey": "={{ $(\"Map deal to conversion\").item.json.syncKey }}",
+            "dealId": "={{ $(\"Map deal to conversion\").item.json.dealId }}",
+            "stage": "={{ $(\"Map deal to conversion\").item.json.stage }}",
+            "conversionAction": "={{ \"customers/\" + $('Configuration').first().json.googleAdsCustomerId + \"/conversionActions/\" + $(\"Map deal to conversion\").item.json.conversionActionId }}",
+            "gclid": "={{ $(\"Get contact click ID\").item.json.properties.hs_google_click_id }}",
+            "syncedAt": "={{ $now.toISO() }}"
+          }
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Every 15 minutes": {
+      "main": [
+        [
+          {
+            "node": "Configuration",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Configuration": {
+      "main": [
+        [
+          {
+            "node": "Get Google access token",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Google access token": {
+      "main": [
+        [
+          {
+            "node": "Search qualified and won deals",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search qualified and won deals": {
+      "main": [
+        [
+          {
+            "node": "Split deals",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split deals": {
+      "main": [
+        [
+          {
+            "node": "Map deal to conversion",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Map deal to conversion": {
+      "main": [
+        [
+          {
+            "node": "Get deal contacts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get deal contacts": {
+      "main": [
+        [
+          {
+            "node": "Has contact",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has contact": {
+      "main": [
+        [
+          {
+            "node": "Get contact click ID",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get contact click ID": {
+      "main": [
+        [
+          {
+            "node": "Has click ID",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has click ID": {
+      "main": [
+        [
+          {
+            "node": "Only new conversions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Only new conversions": {
+      "main": [
+        [
+          {
+            "node": "Upload to Google Ads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upload to Google Ads": {
+      "main": [
+        [
+          {
+            "node": "Mark as synced",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
